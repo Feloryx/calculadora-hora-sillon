@@ -501,6 +501,13 @@
       </div>
     </div>
 
+    <!-- Oferta opcional de T001: solo con un resultado completo -->
+    <aside id="cta-t001" class="card" style="display:none;margin-bottom:24px;text-align:center;" aria-label="Producto opcional de FELORYX">
+      <p style="font-size:14px;line-height:1.55;color:var(--white);margin-bottom:6px;">¿Quieres organizar tus costos y trabajar con una herramienta más completa para tu consultorio? Conoce Precio Justo Dental.</p>
+      <p style="font-size:12px;line-height:1.5;color:var(--gray);margin-bottom:14px;">Es un producto de pago y opcional. Esta calculadora sigue siendo gratuita.</p>
+      <a class="btn-ghost" style="display:inline-block;text-decoration:none;" target="_blank" rel="noopener" href="https://feloryx.com/precio-justo-dental/?utm_source=calculadora&amp;utm_medium=web&amp;utm_campaign=d00_piloto&amp;sck=calc_d00">Conocer Precio Justo Dental</a>
+    </aside>
+
     <div style="display:flex;gap:12px;">
       <button class="btn-ghost" style="flex:1;" onclick="nav(2)">← Costos</button>
       <button class="btn-sky" style="flex:2;" onclick="resetAll()">🔄 Nueva consulta</button>
@@ -941,6 +948,7 @@ function selT(key, btn){
 }
 
 function calcT(){
+  $('cta-t001').style.display = 'none';      // se muestra solo al terminar un cálculo completo
   const key = St.tKey;
   if(!key) return;
   const t = TX.find(x=>x[0]===key);
@@ -1038,6 +1046,7 @@ function calcT(){
       Este es el <strong style="color:var(--gray);">piso financiero</strong>. Tu precio de venta puede (y debe) estar por encima según tu posicionamiento y demanda.
     </div>
   `;
+  $('cta-t001').style.display = 'block';
 }
 
 function onMgSl(){
@@ -1062,6 +1071,7 @@ function setMg(val){
 }
 
 function resetAll(){
+  $('cta-t001').style.display = 'none';
   St._init3 = false;
   St.tKey   = null;
   ['ca','cp','cls','cs','cm','ci','ceo','co'].forEach(id=>{ const el=$(id); if(el) el.value=''; });

@@ -186,3 +186,29 @@ test('el ejemplo se rotula como ilustrativo', () => {
   assert.strictEqual(c.St.costoHora, 60);
   assert.match(c.msg.textContent, /Ejemplo ilustrativo/);
 });
+
+const cta = (c) => c.$('cta-t001').style.display;
+
+test('CTA T001: oculto sin datos y con resultado incompleto', () => {
+  const vacio = abrir(); assert.notStrictEqual(cta(vacio), 'block');
+  vacio.elegir('profilaxis');
+  assert.match(vacio.texto(), /Precio incompleto/); assert.strictEqual(cta(vacio), 'none');
+});
+
+test('CTA T001: aparece con el resultado completo, sigue tras editar la hora y se oculta al quedar incompleto', () => {
+  const c = abrir(); conCostos(c); c.elegir('profilaxis');
+  assert.strictEqual(cta(c), 'block'); const antes = c.precio();
+  c.escribir('hora', '60');
+  assert.strictEqual(cta(c), 'block'); assert.notStrictEqual(c.precio(), antes);
+  c.escribir('hora', ''); assert.strictEqual(cta(c), 'none');
+  c.escribir('hora', '80'); assert.strictEqual(cta(c), 'block');
+  c.ctx.resetAll(); assert.strictEqual(cta(c), 'none');
+});
+
+test('CTA T001: enlace exacto, opcional y sin datos del usuario', () => {
+  const bloque = /<aside id="cta-t001"[\s\S]*?<\/aside>/.exec(html)[0];
+  assert.match(bloque, /href="https:\/\/feloryx\.com\/precio-justo-dental\/\?utm_source=calculadora&amp;utm_medium=web&amp;utm_campaign=d00_piloto&amp;sck=calc_d00"/);
+  assert.match(bloque, /opcional/); assert.match(bloque, /gratuita/);
+  assert.match(bloque, /rel="noopener"/); assert.doesNotMatch(bloque, /<(input|form|script|img)|onclick/);
+  assert.match(html, /Política de privacidad/);
+});
