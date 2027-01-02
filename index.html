@@ -240,6 +240,14 @@
       margin-top:18px;
     }
     .price-big{font-size:42px;font-weight:900;color:var(--sky);line-height:1;}
+    .fx-brevo-wrap {
+      max-width: 560px; margin: 32px auto 0;
+      border-top: 1px solid rgba(56,189,248,.10);
+      padding-top: 28px;
+    }
+    .fx-brevo-wrap p {
+      font-size: 13px; color: #94A3B8; margin-bottom: 14px;
+    }
   </style>
 </head>
 
@@ -316,7 +324,7 @@
         </div>
       </div>
 
-      <label class="lbl">Zona del consultorio</label>
+      <label class="lbl">Zona del consultorio <span style="opacity:.7;">(solo afecta el precio de posicionamiento, no tus costos)</span></label>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px;" id="zones">
         <button class="pill" data-z="premium" onclick="selZone(this)"><div style="font-size:20px;margin-bottom:4px;">🏙️</div><div style="font-size:12px;font-weight:700;">Premium</div><div style="font-size:10px;opacity:.7;">Zona A</div></button>
         <button class="pill on" data-z="urbana" onclick="selZone(this)"><div style="font-size:20px;margin-bottom:4px;">🏘️</div><div style="font-size:12px;font-weight:700;">Urbana</div><div style="font-size:10px;opacity:.7;">Ciudad</div></button>
@@ -343,8 +351,13 @@
         </div>
         <div>
           <label class="lbl">Comisión POS / Tarjetas (%)</label>
-          <input type="number" id="pos" class="inp" value="2" min="0" max="10" step=".1">
-          <div class="hint">Lo que cobra el banco</div>
+          <input type="number" id="pos" class="inp" value="2" min="0" max="10" step=".1" oninput="calcT();guardar()">
+          <div class="hint">Sobre el total cobrado, con IGV. Pon 0 si cobras en efectivo.</div>
+        </div>
+        <div>
+          <label class="lbl" for="fx">Tipo de cambio (por 1 US$)</label>
+          <input type="number" id="fx" class="inp" value="3.78" min="0" step="any" inputmode="decimal" oninput="onFx()">
+          <div class="hint">Solo para los insumos de referencia. Escribe el del día.</div>
         </div>
       </div>
     </div>
@@ -378,6 +391,20 @@
       </div>
     </div>
 
+    <!-- Costo hora-sillon -->
+    <div class="card" style="margin-bottom:18px;">
+      <div class="sec-title">✏️ Costo hora-sillón</div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px;font-size:13px;">
+        <label><input type="radio" name="modo" value="auto" checked onchange="setModo('auto')"> Calcular con mis costos</label>
+        <label><input type="radio" name="modo" value="manual" onchange="setModo('manual')"> Escribirlo yo</label>
+      </div>
+      <div><label class="lbl" for="hora">Costo por hora de sillón (<span class="sym">S/</span>). No es el precio al paciente.</label><input type="number" id="hora" class="inp hora-inp" min="0" step="any" inputmode="decimal" oninput="onOwn(this)"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+        <button type="button" class="btn-ghost" onclick="usarEjemplo()">Probar con un ejemplo</button>
+      </div>
+      <div class="hora-msg" aria-live="polite" style="font-size:12px;color:var(--gray);margin-top:8px;line-height:1.5;"></div>
+    </div>
+
     <!-- Cost inputs -->
     <div class="card" style="margin-bottom:16px;">
       <div class="sec-title">💳 Costos Fijos Mensuales</div>
@@ -387,7 +414,7 @@
         <div><label class="lbl">⚖️ Leyes sociales estimadas (≈33% de planilla)</label><input type="number" id="cls" class="inp" placeholder="Ej: 1056" min="0" oninput="calcCosts()"><div class="hint">ESSALUD + CTS + gratificaciones + vacaciones</div></div>
         <div><label class="lbl">💡 Servicios (agua + luz + internet + teléfono)</label><input type="number" id="cs" class="inp" placeholder="Ej: 430" min="0" oninput="calcCosts()"></div>
         <div><label class="lbl">📣 Marketing y publicidad digital</label><input type="number" id="cm" class="inp" placeholder="Ej: 300" min="0" oninput="calcCosts()"></div>
-        <div><label class="lbl">🧤 Insumos generales + bioseguridad</label><input type="number" id="ci" class="inp" placeholder="Ej: 600" min="0" oninput="calcCosts()"></div>
+        <div><label class="lbl">🧤 Insumos generales + bioseguridad (no cargados por atención)</label><input type="number" id="ci" class="inp" placeholder="Ej: 600" min="0" oninput="calcCosts()"><div class="hint">Solo lo que no sumas en cada tratamiento (limpieza, esterilización general). No repitas aquí lo de cada atención.</div></div>
         <div>
           <label class="lbl">👨‍⚕️ Tu sueldo como propietario-CEO <span style="color:var(--red);">*</span></label>
           <input type="number" id="ceo" class="inp" placeholder="Ej: 3500" min="0" oninput="calcCosts()">
@@ -400,7 +427,7 @@
     <!-- Hours slider -->
     <div class="card" style="margin-bottom:24px;">
       <div class="sec-title">⏱️ Disponibilidad clínica</div>
-      <label class="lbl">Horas en sillón por semana</label>
+      <label class="lbl">Horas disponibles de sillón por semana</label>
       <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px;">
         <input type="range" id="sh" class="sl" min="8" max="60" value="30" oninput="onHorasSl()">
         <div style="min-width:54px;text-align:center;">
@@ -409,10 +436,9 @@
         </div>
       </div>
       <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--gray2);margin-bottom:14px;"><span>8h mín</span><span>60h máx</span></div>
-      <div style="background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.1);border-radius:11px;padding:12px;">
-        <div style="font-size:11px;color:var(--sky);font-weight:700;margin-bottom:4px;">💡 Nota FELORYX</div>
-        <div style="font-size:12px;color:var(--gray);line-height:1.5;">El sillón activo es ~75% del horario declarado. Si abres 8h, tienes ~6h productivas. Usa el tiempo <strong style="color:var(--sky);">realmente facturado</strong>, no el de apertura.</div>
-      </div>
+      <label class="lbl" for="ocup">Ocupación: % de esas horas que cobras</label>
+      <input type="number" id="ocup" class="inp" value="75" min="1" max="100" step="1" inputmode="numeric" oninput="calcCosts()">
+      <div class="hint">El descuento se aplica una sola vez. 75 % es un supuesto inicial. Si arriba escribes las horas que ya cobras, pon 100.</div>
     </div>
 
     <div style="display:flex;gap:12px;">
@@ -435,6 +461,27 @@
       <div id="tinfo" style="background:rgba(56,189,248,.05);border:1px solid rgba(56,189,248,.10);border-radius:11px;padding:14px;">
         <div style="font-size:13px;color:var(--gray2);">Selecciona un tratamiento arriba ↑</div>
       </div>
+    </div>
+
+    <!-- Valores propios -->
+    <div class="card" style="margin-bottom:16px;">
+      <div class="sec-title">✏️ Costos de este tratamiento</div>
+      <label class="lbl" for="perfil">Perfil</label>
+      <select id="perfil" class="inp" onchange="setPerfil(this.value)">
+        <option value="eco">Económico</option><option value="std" selected>Estándar</option>
+        <option value="pre">Premium</option><option value="per">Personalizado</option>
+      </select>
+      <div><label class="lbl" for="hora3">Costo hora-sillón (<span class="sym">S/</span>)</label><input type="number" id="hora3" class="inp hora-inp" min="0" step="any" inputmode="decimal" oninput="onOwn(this)"></div>
+      <div><label class="lbl" for="insumos">Insumos por atención (<span class="sym">S/</span>)</label><input type="number" id="insumos" class="inp " min="0" step="any" inputmode="decimal" oninput="onOwn(this)"></div>
+      <div><label class="lbl" for="lab">Laboratorio por atención (<span class="sym">S/</span>)</label><input type="number" id="lab" class="inp " min="0" step="any" inputmode="decimal" oninput="onOwn(this)"></div>
+      <div class="hora-msg" style="font-size:12px;color:var(--gray);margin-top:8px;"></div>
+      <div id="own-msg" aria-live="polite" style="font-size:12px;color:var(--gray);margin-top:6px;line-height:1.5;"></div>
+      <details style="margin-top:12px;"><summary style="cursor:pointer;font-size:13px;">Detallar insumos (precio de compra y cantidad usada)</summary>
+        <div id="items"></div>
+        <select id="catalogo" class="inp" style="margin-top:8px;" onchange="agregarItem(this.value);this.value='';"></select>
+        <div class="hint">Precios de lista en soles consultados el 01-01-2027; no indican si incluyen IGV. La cantidad usada la pones tú.</div>
+      </details>
+      <div style="margin-top:8px;"><button type="button" class="btn-ghost" onclick="restaurarTratamiento()">Restaurar referencia</button></div>
     </div>
 
     <!-- Margin slider -->
@@ -462,22 +509,67 @@
       </div>
     </div>
 
+    <!-- Oferta opcional de T001: solo con un resultado completo -->
+    <aside id="cta-t001" class="card" style="display:none;margin-bottom:24px;text-align:center;" aria-label="Producto opcional de FELORYX">
+      <p style="font-size:14px;line-height:1.55;color:var(--white);margin-bottom:6px;">¿Quieres organizar tus costos y trabajar con una herramienta más completa para tu consultorio? Conoce Precio Justo Dental.</p>
+      <p style="font-size:12px;line-height:1.5;color:var(--gray);margin-bottom:14px;">Es un producto de pago y opcional. Esta calculadora sigue siendo gratuita.</p>
+      <a class="btn-ghost" style="display:inline-block;text-decoration:none;" target="_blank" rel="noopener" href="https://feloryx.com/precio-justo-dental/?utm_source=calculadora&amp;utm_medium=web&amp;utm_campaign=d00_piloto&amp;sck=calc_d00">Conocer Precio Justo Dental</a>
+    </aside>
+
     <div style="display:flex;gap:12px;">
       <button class="btn-ghost" style="flex:1;" onclick="nav(2)">← Costos</button>
       <button class="btn-sky" style="flex:2;" onclick="resetAll()">🔄 Nueva consulta</button>
     </div>
   </div>
 
+
+<section style="margin-top:28px;">
+    <div class="fx-brevo-wrap">
+      <p>¿Quieres la guía de gestión financiera gratuita? Déjanos tu correo.</p>
+      <iframe
+        src="https://30c91e0a.sibforms.com/v2/serve/MUIFABDYr7OUxVPMuswmudf8vQjoiYFtbk8G00z_HhKNlq1Dkno3tfxU36TSB9cqzbGgcaWpnzvMYsmwXCzi7zatsFIvaE1GMMlni0aW157BhUIQ2J98F0MraszTq4REsOsNJLqcg09_0AwSjpJ_SzGJIUd_BvCY8dsYWykspdFVVTUJg77Lf29-Z5khlPTq1uLK38L_XqPS4ZT2zg=="
+        width="540" height="560" frameborder="0" scrolling="auto" allowfullscreen
+        style="display:block;margin:0 auto;max-width:100%;"
+        title="Registro — FELORYX Dental"
+        onload="if(typeof gtag!=='undefined'){gtag('event','brevo_form_view',{event_category:'lead',event_label:'brevo_iframe_loaded'});}">
+      </iframe>
+    </div>
+</section>
 </main>
 
 <!-- Footer -->
 <footer style="text-align:center;padding:18px 16px;font-size:11px;color:var(--gray2);border-top:1px solid rgba(56,189,248,.07);">
-  FELORYX 2026 · Calculadora Precio Justo Dental · Los cálculos se hacen en tu navegador: las cifras que escribes en la calculadora no se envían. Si dejas tu correo en el formulario, lo procesa nuestro proveedor Brevo · <a href="https://feloryx.com/privacy/" style="color:inherit;text-decoration:underline">Política de privacidad</a>
+  FELORYX 2026 · Calculadora Precio Justo Dental · Los cálculos se hacen en tu navegador: las cifras que escribes en la calculadora no se envían · <a href="https://feloryx.com/privacy/" style="color:inherit;text-decoration:underline">Política de privacidad</a>
 </footer>
 
 <!-- ════════════════════════════════════════════
      JAVASCRIPT
 ════════════════════════════════════════════ -->
+<script>
+/* Brevo iframe: redirige la ventana padre cuando el formulario se envía correctamente */
+(function () {
+  window.addEventListener('message', function (e) {
+    if (!e.data) return;
+    var d = e.data;
+    if (typeof d === 'string') { try { d = JSON.parse(d); } catch (_) { return; } }
+    /* Formatos conocidos de Brevo/SIB: form-submitted, redirect, FORM_SUBMITTED */
+    if (d.type === 'form-submitted' || d.type === 'redirect' || d.event === 'FORM_SUBMITTED') {
+      var dest = 'https://feloryx.github.io/calculadora-hora-sillon/gracias/?lead=1&utm_source=brevo&utm_medium=form&utm_campaign=t001-pjd';
+      if (typeof d.href === 'string' && d.href.indexOf('gracias') !== -1) {
+        dest = d.href.indexOf('lead=') === -1 ? d.href + '&lead=1' : d.href;
+      }
+      window.location.href = dest;
+    }
+  }, false);
+})();
+/* Evento cta_click del CTA opcional (sin onclick en el marcado) */
+(function () {
+  var a = document.querySelector('#cta-t001 a');
+  if (a) a.addEventListener('click', function () {
+    if (typeof gtag !== 'undefined') { gtag('event', 'cta_click', { event_category: 'conversion', event_label: 'ver_precio_justo_dental' }); }
+  });
+})();
+</script>
 <script>
 // ── State ─────────────────────────────────────────────────────────────────
 const St = {
@@ -493,6 +585,12 @@ const St = {
   totalMes:  0,
   tKey: null,
   mg:   45,
+  modo: 'auto',     // costo hora-sillón: 'auto' o 'manual'
+  manual: {},       // valor manual por moneda
+  perfil: 'std',
+  own:   {},        // insumos y laboratorio propios, por moneda y tratamiento
+  items: {},        // detalle de insumos, por moneda y tratamiento
+  fx:    {},        // tipo de cambio propio por moneda
 };
 
 // ── Constants ────────────────────────────────────────────────────────────
@@ -530,9 +628,29 @@ const TX = [
   ['prp',       '🩸','PRP facial',                40, 55,   0, 'Armonización'],
 ];
 
+// Laboratorio en soles con fuente (consulta 01-01-2027). Sin dato = pendiente de cotización.
+const LAB_PEN = {
+  corona_mc: { eco:[60,'Laboratorio Zircdent, Lima (lista sin fecha)'], std:[100,'Laboratorio Dental Perú, precio referencial'] },
+  corona_z:  { std:[250,'Laboratorio Dental Perú, precio referencial'] },
+};
+// [nombre, precio de la presentación S/, contenido, unidad]
+const CATALOGO = [
+  ['Resina Filtek P60 (3M)',120,4,'g'], ['Resina Filtek Z350 XT (3M)',180,4,'g'], ['Resina Filtek Z250 XT (3M)',105,3,'g'],
+  ['Resina Vittra APS (FGM)',110,4,'g'], ['Adhesivo Single Bond 2 (3M)',155,6,'g'], ['Adhesivo Tetric N-Bond (Ivoclar)',160,3,'g'],
+  ['Lidocaína 2 % cartucho',1.8,1,'u'], ['Aguja dental',0.4,1,'u'], ['Eyectores de saliva',15,100,'u'],
+  ['Gasa no tejida 2x2',5.5,200,'u'], ['Algodón',14,500,'g'], ['Pasta profiláctica',18,90,'g'], ['Alginato Zetalgin',33,453,'g'],
+];
+
 // ── Helpers ────────────────────────────────────────────────────────────────
 function $(id){ return document.getElementById(id); }
-function num(id){ return parseFloat($(id)?.value) || 0; }
+function num(id){
+  const el = $(id); if(!el) return 0;
+  const v = el.value === '' ? 0 : Number(el.value);
+  const malo = !isFinite(v) || v < 0;
+  if(malo) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+  return malo ? 0 : v;
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 function fmt(n, d=2){
   if(!isFinite(n)) return '0.00';
   return n.toLocaleString('es-PE', { minimumFractionDigits:d, maximumFractionDigits:d });
@@ -586,45 +704,239 @@ function onCountry(){
   St.curr = currCode;
   St.sym  = sel.options[sel.selectedIndex]?.dataset.sym || '$';
   updSyms();
-  calcT();
+  cambiarMoneda();
 }
 function onMoneda(){
   const sel = $('moneda');
   St.curr = sel.value;
   St.sym  = sel.options[sel.selectedIndex].dataset.sym || '$';
   updSyms();
-  calcT();
+  cambiarMoneda();
 }
 function calcTx(){
   St.igv = num('igv');
+  guardar();
   calcT();
 }
 function selZone(btn){
   document.querySelectorAll('#zones .pill').forEach(b=>b.classList.remove('on'));
   btn.classList.add('on');
   St.zone = btn.dataset.z;
+  guardar();
   calcT();
 }
 function selSE(btn){
   document.querySelectorAll('#selevels .pill').forEach(b=>b.classList.remove('on'));
   btn.classList.add('on');
   St.se = btn.dataset.s;
+  guardar();
   calcT();
+}
+
+// ── Valores propios ───────────────────────────────────────────────────────
+const STORE = 'feloryx_calc_v1';
+const CAMPOS = ['ca','cp','cls','cs','cm','ci','ceo','co','sh','ocup','igv','pos','smg','pais','moneda'];
+const EJEMPLO_HORA = 60;
+const esNum = v => typeof v === 'number' && isFinite(v) && v >= 0;
+
+function guardar(){
+  if(St._cargando) return;
+  try {
+    const campos = Object.fromEntries(CAMPOS.map(id => [id, $(id).value]));
+    const { modo, manual, perfil, own, items, fx, zone, se } = St;
+    localStorage.setItem(STORE, JSON.stringify({ campos, modo, manual, perfil, own, items, fx, zone, se }));
+  } catch(e) { /* sin almacenamiento: la calculadora sigue funcionando */ }
+}
+function cargar(){
+  let d;
+  try { d = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch(e) { return; }
+  if(!d || typeof d !== 'object') return;
+  for(const id of CAMPOS) if(typeof d.campos?.[id] === 'string' && d.campos[id] !== '') $(id).value = d.campos[id];
+  if(d.modo === 'manual') St.modo = 'manual';
+  if(['eco','std','pre','per'].includes(d.perfil)) St.perfil = d.perfil;
+  if(d.zone in ZONE_MULT) St.zone = d.zone;
+  if(d.se in SE_MULT) St.se = d.se;
+  for(const [c,v] of Object.entries(d.manual || {})) if(esNum(v) && v > 0) St.manual[c] = v;
+  for(const [c,v] of Object.entries(d.fx || {})) if(esNum(v) && v > 0) St.fx[c] = v;
+  for(const [c,ts] of Object.entries(d.own || {}))
+    for(const [k,o] of Object.entries(ts || {}))
+      for(const f of ['ins','lab']) if(esNum(o?.[f])) ((St.own[c] ??= {})[k] ??= {})[f] = o[f];
+  for(const [c,ts] of Object.entries(d.items || {}))
+    for(const [k,list] of Object.entries(ts || {}))
+      if(Array.isArray(list)){
+        const ok = list.filter(x => x && typeof x.n === 'string' && esNum(x.p) && esNum(x.c) && esNum(x.q))
+          .map(x => ({ n:x.n.slice(0,60), p:x.p, c:x.c, q:x.q, u:String(x.u || '').slice(0,5) }));
+        if(ok.length) (St.items[c] ??= {})[k] = ok;
+      }
+  const sel = $('moneda');
+  St.curr = sel.value || 'PEN';
+  St.sym  = sel.options[sel.selectedIndex]?.dataset.sym || 'S/';
+  St.igv  = num('igv');
+  St.mg   = +$('smg').value || 45;
+}
+function tasa(){ return St.fx[St.curr] ?? RATES_USD[St.curr] ?? 1; }
+function cambiarMoneda(){
+  $('fx').value = tasa();
+  aplicarHora();
+}
+function onFx(){
+  const v = Number($('fx').value);
+  const malo = !(isFinite(v) && v > 0);
+  $('fx').setAttribute('aria-invalid', malo);
+  if(malo) return;
+  St.fx[St.curr] = v;
+  guardar();
+  calcT();
+}
+function poner(id, valor){
+  const el = $(id);
+  if(el !== document.activeElement){ el.value = valor === null ? '' : Number(valor.toFixed(2)); el.removeAttribute('aria-invalid'); }
+}
+function pintarHora(){
+  document.querySelectorAll('input[name="modo"]').forEach(r => r.checked = r.value === St.modo);
+  document.querySelectorAll('.hora-inp').forEach(el=>{
+    if(el === document.activeElement) return;
+    el.value = St.costoHora > 0 ? Number(St.costoHora.toFixed(2)) : '';
+    el.removeAttribute('aria-invalid');
+  });
+  const calculado = fmtSym(St.horaCalc || 0);
+  const texto = St.modo === 'manual'
+    ? (St.costoHora > 0 ? `Modo manual: usas tu valor. Con tus costos el cálculo daría ${calculado}.` : 'Modo manual: escribe tu costo por hora.')
+    : (St.costoHora > 0 ? 'Modo automático: costos fijos ÷ (horas × 4.33 semanas × ocupación).' : 'Modo automático: completa tus costos fijos, o escribe tu propio valor.');
+  document.querySelectorAll('.hora-msg').forEach(el => el.textContent = texto);
+  $('v-hora').textContent = fmt(St.costoHora);
+  $('v-min').textContent  = fmt(St.costoMin, 3);
+}
+function aplicarHora(){
+  St.costoHora = St.modo === 'manual' ? (St.manual[St.curr] ?? 0) : (St.horaCalc ?? 0);
+  St.costoMin  = St.costoHora / 60;
+  pintarHora();
+  guardar();
+  calcT();
+}
+function setModo(modo){
+  if(modo === 'manual' && St.manual[St.curr] === undefined && St.horaCalc > 0) St.manual[St.curr] = Number(St.horaCalc.toFixed(2));
+  St.modo = modo;
+  aplicarHora();
+}
+function usarEjemplo(){
+  St.manual[St.curr] = Number((EJEMPLO_HORA * tasa() / (St.fx.PEN ?? RATES_USD.PEN)).toFixed(2));
+  St.modo = 'manual';
+  aplicarHora();
+  document.querySelectorAll('.hora-msg').forEach(m => m.textContent = 'Ejemplo ilustrativo, no es una referencia de mercado. Cámbialo por el tuyo.');
+}
+function setPerfil(p){ St.perfil = p; guardar(); calcT(); }
+function avisar(texto){
+  $('own-msg').textContent = texto;
+  document.querySelectorAll('.hora-msg').forEach(m => m.textContent = texto);
+}
+function onOwn(el){
+  const hora = el.id.startsWith('hora');
+  const v = el.value === '' ? null : Number(el.value);
+  const malo = el.validity.badInput || (v !== null && (!isFinite(v) || v < 0 || (hora && v === 0)));
+  el.setAttribute('aria-invalid', malo);
+  if(malo) return avisar(hora ? 'Valor no válido: escribe un número mayor que cero.' : 'Valor no válido: escribe cero o un número positivo.');
+  if(hora){
+    if(v === null) delete St.manual[St.curr]; else St.manual[St.curr] = v;
+    St.modo = 'manual';
+    return aplicarHora();
+  }
+  const o = ((St.own[St.curr] ??= {})[St.tKey] ??= {});
+  const f = el.id === 'lab' ? 'lab' : 'ins';
+  if(v === null) delete o[f]; else o[f] = v;
+  St.perfil = 'per';
+  guardar();
+  calcT();
+}
+function restaurarTratamiento(){
+  if(St.own[St.curr]) delete St.own[St.curr][St.tKey];
+  if(St.items[St.curr]) delete St.items[St.curr][St.tKey];
+  St.perfil = 'std';
+  guardar();
+  calcT();
+}
+const listaItems = () => St.items[St.curr]?.[St.tKey] ?? [];
+const costoItem = x => x.c > 0 ? x.p / x.c * x.q : 0;
+function agregarItem(i){
+  if(i === '' || !St.tKey) return;
+  const c = CATALOGO[+i];
+  const item = c ? { n:c[0], p:c[1], c:c[2], q:0, u:c[3] } : { n:'Otro insumo', p:0, c:1, q:0, u:'u' };
+  ((St.items[St.curr] ??= {})[St.tKey] ??= []).push(item);
+  St.perfil = 'per';
+  pintarItems();
+  guardar();
+  calcT();
+}
+function editarItem(i, campo, el){
+  const item = listaItems()[i];
+  if(!item) return;
+  if(campo === 'n') item.n = el.value.slice(0,60);
+  else {
+    const v = Number(el.value);
+    const malo = !(isFinite(v) && v >= 0);
+    el.setAttribute('aria-invalid', malo);
+    if(malo) return;
+    item[campo] = v;
+  }
+  St.perfil = 'per';
+  guardar();
+  calcT();
+}
+function quitarItem(i){
+  listaItems().splice(i, 1);
+  pintarItems();
+  guardar();
+  calcT();
+}
+function pintarItems(){
+  const opciones = St.curr === 'PEN' ? CATALOGO.map((c,i) => `<option value="${i}">${c[0]} · S/ ${c[1]} por ${c[2]} ${c[3]}</option>`).join('') : '';
+  $('catalogo').innerHTML = `<option value="">+ Agregar insumo…</option>${opciones}<option value="otro">Otro (lo escribo yo)</option>`;
+  const campo = (i, k, x, etiqueta) => `<label style="font-size:10px;color:var(--gray);">${etiqueta}<input type="number" class="inp" min="0" step="any" inputmode="decimal" value="${x[k]}" oninput="editarItem(${i},'${k}',this)"></label>`;
+  $('items').innerHTML = listaItems().map((x,i) => `
+    <div style="border-top:1px solid rgba(56,189,248,.14);padding-top:8px;margin-top:8px;">
+      <input type="text" class="inp" aria-label="Insumo" value="${esc(x.n)}" oninput="editarItem(${i},'n',this)">
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px;">
+        ${campo(i,'p',x,'Precio de compra')}${campo(i,'c',x,`Contenido (${esc(x.u)})`)}${campo(i,'q',x,'Cantidad usada')}
+      </div>
+      <button type="button" class="btn-ghost" style="margin-top:6px;" onclick="quitarItem(${i})">Quitar</button>
+    </div>`).join('');
+}
+// Costos del tratamiento segun el perfil. lab === null: pendiente de cotizacion.
+function costosDe(key){
+  const [,,,, supUSD, labUSD] = TX.find(x => x[0] === key);
+  const perfil = St.perfil;
+  const ref = St.curr === 'PEN' ? LAB_PEN[key]?.[perfil === 'per' ? 'std' : perfil] : undefined;
+  let lab = labUSD === 0 ? 0 : (ref ? ref[0] : null);
+  let ins = supUSD * tasa(), detalle = false, propioLab = false, propioIns = false;
+  if(perfil === 'per'){
+    const own = St.own[St.curr]?.[key] ?? {};
+    const usados = (St.items[St.curr]?.[key] ?? []).filter(x => x.q > 0);
+    if(usados.length){ ins = usados.reduce((s,x) => s + costoItem(x), 0); detalle = true; }
+    else if(own.ins !== undefined){ ins = own.ins; propioIns = true; }
+    if(own.lab !== undefined){ lab = own.lab; propioLab = true; }
+  }
+  return { ins, lab, detalle, propioIns, propioLab, fuente: propioLab ? null : ref?.[1] };
+}
+// Margen sobre el precio sin IGV. La comision POS se cobra sobre el total con IGV.
+function precio(costo, margen, igv, pos){
+  const m = margen/100, i = igv/100, c = pos/100;
+  const resto = 1 - m - c*(1+i);
+  if(!(m >= 0 && c >= 0 && i >= 0 && resto > 0)) return null;
+  const base = costo / resto, total = base*(1+i);
+  return { base, total, margen: base*m, comision: total*c, igv: base*i };
 }
 
 // ── Step 2 ────────────────────────────────────────────────────────────────
 function calcCosts(){
   const total = num('ca')+num('cp')+num('cls')+num('cs')+num('cm')+num('ci')+num('ceo')+num('co');
   const hSem  = num('sh') || 30;
-  const hMes  = hSem * 4.33 * 0.75;   // effective productive hours/month
-  St.totalMes  = total;
-  St.costoHora = hMes > 0 ? total/hMes : 0;
-  St.costoMin  = St.costoHora/60;
-  St.horasMes  = hMes;
-  $('v-hora').textContent = fmt(St.costoHora);
-  $('v-min').textContent  = fmt(St.costoMin, 3);
+  const ocup  = Math.min(num('ocup') || 75, 100);
+  const hMes  = hSem * 4.33 * ocup/100;      // horas cobradas al mes: un solo descuento
+  St.totalMes = total;
+  St.horasMes = hMes;
+  St.horaCalc = hMes > 0 ? total/hMes : 0;
   $('v-total').textContent = fmt(total);
-  calcT();
+  aplicarHora();
 }
 
 function onHorasSl(){
@@ -658,6 +970,7 @@ function selT(key, btn){
   // Scroll pill into view
   if(btn) btn.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
   St.tKey = key;
+  pintarItems();
   const t = TX.find(x=>x[0]===key);
   if(!t) return;
   const [,, label, mins, supUSD, labUSD, spec] = t;
@@ -681,25 +994,38 @@ function selT(key, btn){
 }
 
 function calcT(){
+  $('cta-t001').style.display = 'none';      // se muestra solo al terminar un cálculo completo
   const key = St.tKey;
   if(!key) return;
   const t = TX.find(x=>x[0]===key);
   if(!t) return;
-  const [,,label,mins,supUSD,labUSD] = t;
+  const [,,label,mins] = t;
 
-  const rate = RATES_USD[St.curr] || 1;
-  const mult = (ZONE_MULT[St.zone]||1) * (SE_MULT[St.se]||1);
+  const { ins: cInsumos, lab, detalle, propioIns, propioLab, fuente } = costosDe(key);
+  $('perfil').value = St.perfil;
+  poner('insumos', cInsumos);
+  poner('lab', lab);
+  $('own-msg').textContent = [
+    detalle ? 'Insumos: suma de tu detalle.' : propioIns ? 'Insumos: tu valor.' : 'Insumos: valor de referencia heredado, sin fuente verificada y pendiente de cotización.',
+    propioLab ? 'Laboratorio: tu valor.' : fuente ? `Laboratorio: ${fuente}; consulta 01-01-2027; no es una tarifa nacional.` : lab === null ? 'Laboratorio: pendiente de cotización para este perfil.' : '',
+  ].filter(Boolean).join(' ');
 
   const cSillon  = St.costoMin * mins;
-  const cInsumos = supUSD * rate * mult;
-  const cLab     = labUSD * rate * mult;
+  const cLab     = lab ?? 0;
   const subtotal = cSillon + cInsumos + cLab;
-
-  const mg = St.mg/100;
-  const precioBase = subtotal / (1 - mg);
-  const mgAmt      = precioBase - subtotal;
-  const igvAmt     = precioBase * (St.igv/100);
-  const precioFin  = precioBase + igvAmt;
+  const pos      = num('pos');
+  const r        = precio(subtotal, St.mg, St.igv, pos);
+  const falta = !(St.costoHora > 0) ? 'Falta tu costo hora-sillón (paso 2, o escríbelo arriba).'
+    : lab === null ? 'Falta el costo de laboratorio: escribe tu cotización (0 si no pagas laboratorio).'
+    : !r ? 'Con este margen, IGV y comisión no existe un precio posible. Baja el margen o la comisión.' : '';
+  if(falta){
+    $('rcontent').innerHTML = `<div style="text-align:center;padding:24px 0;"><strong>Precio incompleto</strong><div style="color:var(--gray2);margin-top:8px;">${falta}</div></div>`;
+    return;
+  }
+  const { base: precioBase, total: precioFin, margen: mgAmt, comision, igv: igvAmt } = r;
+  const factor = (ZONE_MULT[St.zone]||1) * (SE_MULT[St.se]||1);
+  const posic = Math.abs(factor - 1) > 0.001 ? `
+    <div style="font-size:12px;color:var(--gray2);margin-top:8px;">Posicionamiento por zona y NSE (×${factor.toFixed(2)}, orientativo): <strong>${fmtSym(precioFin*factor)}</strong>${factor < 1 ? ' — queda por debajo de tu mínimo.' : ''}</div>` : '';
 
   // Semáforo
   const sem = St.mg>=40
@@ -718,11 +1044,12 @@ function calcT(){
 
   let rows = [
     {l:'⏱️ Costo de sillón', h:`${mins} min × ${St.sym}${fmt(St.costoMin,3)}/min`, v:cSillon, big:false},
-    {l:'🧪 Insumos directos', h:'materiales y consumibles', v:cInsumos, big:false},
+    {l:'🧪 Insumos directos', h:'consumidos en esta atención', v:cInsumos, big:false},
   ];
-  if(cLab>0) rows.push({l:'🔬 Laboratorio externo', h:'estimado ajustado a tu zona', v:cLab, big:false});
+  if(cLab>0) rows.push({l:'🔬 Laboratorio externo', h: propioLab ? 'tu valor' : 'referencia publicada', v:cLab, big:false});
   rows.push({l:'📊 Subtotal de costo', h:'', v:subtotal, big:true});
-  rows.push({l:`📈 Tu margen (${St.mg}%)`, h:'ganancia bruta esperada', v:mgAmt, big:false});
+  rows.push({l:`📈 Tu margen (${St.mg}%)`, h:'sobre el precio sin IGV', v:mgAmt, big:false});
+  if(comision>0) rows.push({l:`💳 Comisión POS (${pos}%)`, h:'sobre el total cobrado', v:comision, big:false});
   rows.push({l:`🏛️ IGV/IVA (${St.igv}%)`, h:'a cargo del paciente', v:igvAmt, big:false});
 
   const rowsHtml = rows.map(r=>`
@@ -758,13 +1085,14 @@ function calcT(){
     ${barHtml}
     <div class="price-box">
       <div style="font-size:11px;font-weight:700;color:var(--gray);text-transform:uppercase;letter-spacing:1.3px;margin-bottom:8px;">Precio Mínimo a Cobrar</div>
-      <div class="price-big">${fmtSym(precioFin)}</div>
+      <div class="price-big">${fmtSym(precioFin)}</div>${posic}
       <div style="font-size:12px;color:var(--gray2);margin-top:6px;">${label} · ${mins} min · ${sem}</div>
     </div>
     <div style="text-align:center;font-size:11px;color:var(--gray2);margin-top:12px;line-height:1.5;">
       Este es el <strong style="color:var(--gray);">piso financiero</strong>. Tu precio de venta puede (y debe) estar por encima según tu posicionamiento y demanda.
     </div>
   `;
+  $('cta-t001').style.display = 'block';
 }
 
 function onMgSl(){
@@ -772,6 +1100,7 @@ function onMgSl(){
   updSl(el);
   St.mg = +el.value;
   $('v-mg').textContent = el.value+'%';
+  guardar();
   // Update preset buttons
   document.querySelectorAll('.mg-btn').forEach(b=>{
     const v = parseInt(b.textContent);
@@ -788,6 +1117,7 @@ function setMg(val){
 }
 
 function resetAll(){
+  $('cta-t001').style.display = 'none';
   St._init3 = false;
   St.tKey   = null;
   ['ca','cp','cls','cs','cm','ci','ceo','co'].forEach(id=>{ const el=$(id); if(el) el.value=''; });
@@ -798,107 +1128,19 @@ function resetAll(){
 }
 
 // ── Boot ──────────────────────────────────────────────────────────────────
+St._cargando = true;
+cargar();
+$('fx').value = tasa();
+$('v-h').textContent = $('sh').value + 'h';
+$('v-mg').textContent = St.mg + '%';
+document.querySelectorAll('.mg-btn').forEach(b => b.classList.toggle('active', parseInt(b.textContent) === St.mg));
+$('perfil').value = St.perfil;
+document.querySelectorAll('#zones .pill').forEach(b => b.classList.toggle('on', b.dataset.z === St.zone));
+document.querySelectorAll('#selevels .pill').forEach(b => b.classList.toggle('on', b.dataset.s === St.se));
+updSyms();
+calcCosts();
+St._cargando = false;
 nav(1);
-</script>
-
-  <!-- ── UPSELL / LEAD CAPTURE ──────────────────────────────────────────── -->
-  <style>
-    .fx-cta-section {
-      background: linear-gradient(135deg, rgba(56,189,248,.09), rgba(14,165,233,.04));
-      border-top: 1px solid rgba(56,189,248,.18);
-      padding: 40px 16px 32px;
-      text-align: center;
-      font-family: 'Inter', system-ui, sans-serif;
-    }
-    .fx-cta-section h2 {
-      font-size: 20px; font-weight: 800; color: #F0F9FF;
-      margin-bottom: 10px; line-height: 1.3;
-    }
-    .fx-cta-section p {
-      font-size: 14px; color: #94A3B8; max-width: 480px;
-      margin: 0 auto 20px; line-height: 1.6;
-    }
-    .fx-btn-hotmart {
-      display: inline-block;
-      background: linear-gradient(135deg, #38BDF8, #0EA5E9);
-      color: #0F172A; font-weight: 800; font-size: 15px;
-      padding: 14px 32px; border-radius: 13px;
-      text-decoration: none;
-      box-shadow: 0 4px 22px rgba(56,189,248,.32);
-      transition: .2s;
-      margin-bottom: 12px;
-    }
-    .fx-btn-hotmart:hover { transform: translateY(-1px); box-shadow: 0 7px 30px rgba(56,189,248,.44); }
-    .fx-cta-note {
-      font-size: 12px; color: #64748B; margin-top: 10px;
-    }
-    .fx-brevo-wrap {
-      max-width: 560px; margin: 32px auto 0;
-      border-top: 1px solid rgba(56,189,248,.10);
-      padding-top: 28px;
-    }
-    .fx-brevo-wrap p {
-      font-size: 13px; color: #94A3B8; margin-bottom: 14px;
-    }
-  </style>
-
-  <div class="fx-cta-section">
-    <h2>Ahora que conoces tu hora-sillón…</h2>
-    <p>Descubre cómo convertir ese número en precios inteligentes con el sistema completo para dentistas independientes en Perú.</p>
-    <a class="fx-btn-hotmart"
-       href="https://feloryx.github.io/calculadora-hora-sillon/precio-justo-dental/?utm_source=calculadora&utm_medium=cta&utm_campaign=t001_dental_costos&utm_content=calc_cta_btn"
-       onclick="if(typeof gtag!=='undefined'){gtag('event','cta_click',{event_category:'conversion',event_label:'ver_precio_justo_dental'});}">
-      Ver Precio Justo Dental →
-    </a>
-    <p class="fx-cta-note">Guía + herramienta de precios por especialidad · US$ 9.90</p>
-
-    <div class="fx-brevo-wrap">
-      <p>¿Quieres la guía de gestión financiera gratuita? Déjanos tu correo.</p>
-      <iframe
-        src="https://30c91e0a.sibforms.com/v2/serve/MUIFABDYr7OUxVPMuswmudf8vQjoiYFtbk8G00z_HhKNlq1Dkno3tfxU36TSB9cqzbGgcaWpnzvMYsmwXCzi7zatsFIvaE1GMMlni0aW157BhUIQ2J98F0MraszTq4REsOsNJLqcg09_0AwSjpJ_SzGJIUd_BvCY8dsYWykspdFVVTUJg77Lf29-Z5khlPTq1uLK38L_XqPS4ZT2zg=="
-        width="540" height="560" frameborder="0" scrolling="auto" allowfullscreen
-        style="display:block;margin:0 auto;max-width:100%;"
-        title="Registro — FELORYX Dental"
-        onload="if(typeof gtag!=='undefined'){gtag('event','brevo_form_view',{event_category:'lead',event_label:'brevo_iframe_loaded'});}">
-      </iframe>
-    </div>
-  </div>
-  <!-- ── /UPSELL ─────────────────────────────────────────────────────────── -->
-
-<script>
-/* UTM pass-through: preserva la fuente original (Instagram, TikTok, etc.) en el enlace al offer page */
-(function () {
-  var p = new URLSearchParams(location.search);
-  var origSrc = p.get('utm_source') || p.get('src') || 'calculadora';
-  var origMedium = p.get('utm_medium') || 'organic';
-  var origContent = p.get('utm_content') || '';
-  var a = document.querySelector('.fx-btn-hotmart');
-  if (a) {
-    var base = 'https://feloryx.github.io/calculadora-hora-sillon/precio-justo-dental/';
-    var params = 'utm_source=' + encodeURIComponent(origSrc)
-               + '&utm_medium=cta'
-               + '&utm_campaign=t001_dental_costos'
-               + '&utm_content=' + encodeURIComponent(origContent || 'calc_cta_btn');
-    a.href = base + '?' + params;
-  }
-})();
-
-/* Brevo iframe: redirige la ventana padre cuando el formulario se envía correctamente */
-(function () {
-  window.addEventListener('message', function (e) {
-    if (!e.data) return;
-    var d = e.data;
-    if (typeof d === 'string') { try { d = JSON.parse(d); } catch (_) { return; } }
-    /* Formatos conocidos de Brevo/SIB: form-submitted, redirect, FORM_SUBMITTED */
-    if (d.type === 'form-submitted' || d.type === 'redirect' || d.event === 'FORM_SUBMITTED') {
-      var dest = 'https://feloryx.github.io/calculadora-hora-sillon/gracias/?lead=1&utm_source=brevo&utm_medium=form&utm_campaign=t001-pjd';
-      if (typeof d.href === 'string' && d.href.indexOf('gracias') !== -1) {
-        dest = d.href.indexOf('lead=') === -1 ? d.href + '&lead=1' : d.href;
-      }
-      window.location.href = dest;
-    }
-  }, false);
-})();
 </script>
 </body>
 </html>
